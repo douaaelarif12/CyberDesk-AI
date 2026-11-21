@@ -1,0 +1,13 @@
+.odoo-repair/
+.odoo-data/
+__pycache__/
+*.py[cod]
+.env
+output/
+artifacts/
+tmp/
+outputs/
+*.log
+.pytest_cache/
+.ruff_cache/
+.coverage

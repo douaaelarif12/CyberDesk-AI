@@ -1,0 +1,3 @@
+id,name,model_id,group_id/id,operation,domain
+access_cyberdesk_evidence_user,cyberdesk.evidence.user,cyberdesk.evidence,cyberdesk_ai.group_cyberdesk_user,cru,"[('task_id.user_ids', 'in', [user.id])]"
+access_cyberdesk_evidence_manager,cyberdesk.evidence.manager,cyberdesk.evidence,cyberdesk_ai.group_cyberdesk_manager,crud,

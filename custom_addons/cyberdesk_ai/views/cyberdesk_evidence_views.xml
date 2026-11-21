@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_cyberdesk_evidence_list" model="ir.ui.view">
+        <field name="name">cyberdesk.evidence.list</field>
+        <field name="model">cyberdesk.evidence</field>
+        <field name="arch" type="xml">
+            <list string="Preuves techniques" default_order="upload_date desc">
+                <field name="name"/>
+                <field name="task_id"/>
+                <field name="lead_id" optional="show"/>
+                <field name="evidence_type"/>
+                <field name="filename"/>
+                <field name="file_size" optional="hide"/>
+                <field name="uploaded_by"/>
+                <field name="upload_date"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_cyberdesk_evidence_form" model="ir.ui.view">
+        <field name="name">cyberdesk.evidence.form</field>
+        <field name="model">cyberdesk.evidence</field>
+        <field name="arch" type="xml">
+            <form string="Preuve technique" class="o_cyberdesk_evidence_form">
+                <sheet class="o_cyberdesk_evidence_sheet">
+                    <group>
+                        <group>
+                            <field name="task_id"/>
+                            <field name="lead_id" readonly="1"/>
+                            <field name="name"/>
+                            <field name="evidence_type"/>
+                        </group>
+                        <group>
+                            <field name="file_data" filename="filename" widget="binary"/>
+                            <field name="filename" invisible="1"/>
+                            <field name="mimetype" readonly="1"/>
+                            <field name="file_size" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="note"/>
+                        <field name="checksum" readonly="1"/>
+                        <field name="uploaded_by" readonly="1"/>
+                        <field name="upload_date" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_cyberdesk_evidence_search" model="ir.ui.view">
+        <field name="name">cyberdesk.evidence.search</field>
+        <field name="model">cyberdesk.evidence</field>
+        <field name="arch" type="xml">
+            <search string="Preuves techniques">
+                <field name="name"/>
+                <field name="task_id"/>
+                <field name="lead_id"/>
+                <field name="uploaded_by"/>
+                <filter name="by_type" string="Type" context="{'group_by': 'evidence_type'}"/>
+                <filter name="by_mission" string="Mission" context="{'group_by': 'task_id'}"/>
+                <filter name="by_author" string="Auteur" context="{'group_by': 'uploaded_by'}"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_cyberdesk_evidence" model="ir.actions.act_window">
+        <field name="name">Preuves techniques</field>
+        <field name="res_model">cyberdesk.evidence</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_cyberdesk_evidence_search"/>
+        <field name="context">{'search_default_by_mission': 1}</field>
+    </record>
+
+    <menuitem id="menu_cyberdesk_evidence" name="Preuves" parent="menu_cyberdesk_root" action="action_cyberdesk_evidence" sequence="30" groups="cyberdesk_ai.group_cyberdesk_user"/>
+</odoo>

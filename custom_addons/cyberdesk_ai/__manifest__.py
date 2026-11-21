@@ -1,0 +1,32 @@
+{
+    "name": "CyberDesk AI",
+    "summary": "Demandes d'audit de cybersécurité, priorisation et missions",
+    "version": "20.0.1.3.0",
+    "category": "Services/Project",
+    "author": "CyberDesk Consulting",
+    "license": "LGPL-3",
+    "depends": ["crm", "project", "website_crm", "contacts", "website"],
+    "data": [
+        "security/cyberdesk_security.xml",
+        "security/ir.access.csv",
+        "views/crm_lead_views.xml",
+        "views/project_task_views.xml",
+        "views/cyberdesk_evidence_views.xml",
+        "views/dashboard_views.xml",
+        "views/res_config_settings_views.xml",
+        "reports/cyberdesk_mission_report.xml",
+        "views/website_templates.xml",
+        "views/website_layout.xml",
+        "data/ir_cron.xml",
+    ],
+    "assets": {
+        "web.assets_frontend": ["cyberdesk_ai/static/src/css/cyberdesk.css"],
+        "web.assets_backend": [
+            "cyberdesk_ai/static/src/dashboard/dashboard.js",
+            "cyberdesk_ai/static/src/dashboard/dashboard.xml",
+            "cyberdesk_ai/static/src/dashboard/dashboard.scss",
+        ],
+    },
+    "application": True,
+    "installable": True,
+}

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="crm_lead_form_cyberdesk" model="ir.ui.view">
+        <field name="name">crm.lead.form.cyberdesk</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//a[@name='action_set_automated_probability']" position="attributes">
+                <attribute name="invisible">is_cyberdesk or is_automated_probability or won_status == 'lost'</attribute>
+            </xpath>
+            <xpath expr="//widget[@name='pls_tooltip_button']" position="attributes">
+                <attribute name="invisible">is_cyberdesk or won_status != 'pending' or not is_automated_probability</attribute>
+            </xpath>
+            <xpath expr="//small[field[@name='automated_probability']]" position="attributes">
+                <attribute name="invisible">is_cyberdesk or is_automated_probability or won_status == 'lost'</attribute>
+            </xpath>
+            <xpath expr="//div[field[@name='automated_probability']]" position="attributes">
+                <attribute name="invisible">is_cyberdesk or is_automated_probability or won_status == 'lost'</attribute>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <button name="action_cyberdesk_analyze" type="object" string="Analyser avec Gemini" invisible="not is_cyberdesk or cyberdesk_ai_state == 'processing'" groups="cyberdesk_ai.group_cyberdesk_user"/>
+                <button name="action_cyberdesk_validate_priority" type="object" string="Valider la priorité" invisible="not is_cyberdesk or cyberdesk_priority_validated" groups="cyberdesk_ai.group_cyberdesk_manager"/>
+                <button name="action_cyberdesk_create_mission" type="object" string="Créer la mission" class="oe_highlight" invisible="not is_cyberdesk or not cyberdesk_priority_validated or cyberdesk_project_task_id" groups="cyberdesk_ai.group_cyberdesk_manager"/>
+                <button name="action_cyberdesk_open_mission" type="object" string="Ouvrir la mission" invisible="not cyberdesk_project_task_id" groups="cyberdesk_ai.group_cyberdesk_user"/>
+            </xpath>
+            <xpath expr="//sheet/notebook" position="inside">
+                <page string="CyberDesk AI" name="cyberdesk_analysis" groups="cyberdesk_ai.group_cyberdesk_user">
+                    <group><field name="is_cyberdesk"/></group>
+                    <div invisible="not is_cyberdesk" class="w-100 o_cyberdesk_form_panel">
+                        <group string="Besoin du client">
+                            <group>
+                                <field name="cyberdesk_service_type"/>
+                                <field name="cyberdesk_declared_urgency"/>
+                                <field name="cyberdesk_deadline"/>
+                            </group>
+                            <group>
+                                <field name="cyberdesk_scope" placeholder="Application, réseau, systèmes ou organisation à auditer"/>
+                                <field name="cyberdesk_constraints"/>
+                            </group>
+                        </group>
+                        <group string="Analyse et priorité">
+                            <group>
+                                <field name="cyberdesk_ai_state" widget="badge" readonly="1"/>
+                                <field name="cyberdesk_analysis_date" readonly="1"/>
+                                <field name="cyberdesk_risk_level" groups="cyberdesk_ai.group_cyberdesk_manager"/>
+                                <field name="cyberdesk_risk_level" readonly="1" groups="!cyberdesk_ai.group_cyberdesk_manager"/>
+                                <field name="cyberdesk_score"/>
+                                <field name="cyberdesk_proposed_priority" widget="badge"/>
+                            </group>
+                            <group>
+                                <field name="cyberdesk_needs_review"/>
+                                <field name="cyberdesk_validated_priority" groups="cyberdesk_ai.group_cyberdesk_manager"/>
+                                <field name="cyberdesk_priority_validated" readonly="1"/>
+                                <field name="cyberdesk_project_task_id" readonly="1"/>
+                            </group>
+                        </group>
+                        <div class="alert alert-warning" role="alert" invisible="not cyberdesk_needs_review">Des informations restent à préciser. Le score et les recommandations sont une aide au traitement de la demande et doivent être vérifiés par le responsable.</div>
+                        <separator string="Résultats structurés"/>
+                        <div name="cyberdesk_structured_results" class="w-100 o_cyberdesk_results">
+                            <div class="alert alert-info" role="status">Gemini structure le besoin, les risques, les recommandations et les informations manquantes. Le score de priorité reste calculé séparément par Python.</div>
+                            <div class="table-responsive w-100">
+                                <table class="table table-hover align-middle mb-0 w-100 o_cyberdesk_results_table">
+                                    <thead><tr><th class="o_cd_result_label">Élément analysé</th><th>Résultat</th></tr></thead>
+                                    <tbody>
+                                        <tr><th><span class="badge text-bg-info me-2">Gemini</span>Résumé à vérifier</th><td><field name="cyberdesk_summary" nolabel="1" readonly="1" class="w-100" placeholder="Le résumé apparaîtra après une analyse Gemini réussie."/></td></tr>
+                                        <tr><th><span class="badge text-bg-info me-2">Gemini</span>Risques signalés</th><td><field name="cyberdesk_risks" nolabel="1" readonly="1" class="w-100" placeholder="Aucun risque explicite détecté dans la demande."/></td></tr>
+                                        <tr><th><span class="badge text-bg-info me-2">Gemini</span>Recommandations</th><td><field name="cyberdesk_recommendations" nolabel="1" readonly="1" class="w-100"/></td></tr>
+                                        <tr><th><span class="badge text-bg-info me-2">Gemini</span>Informations à compléter</th><td><field name="cyberdesk_missing_info" nolabel="1" readonly="1" class="w-100"/></td></tr>
+                                        <tr><th><span class="badge text-bg-secondary me-2">Python</span>Calcul de la priorité</th><td><field name="cyberdesk_score_details" nolabel="1" class="w-100"/></td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <field name="cyberdesk_ai_error" nolabel="1" readonly="1" class="w-100" invisible="not cyberdesk_ai_error"/>
+                        </div>
+                        <p class="text-muted">Le formulaire enregistre la demande avant toute analyse. Gemini reçoit le contenu du besoin ; vérifiez qu'il ne contient pas de secrets techniques. La création de mission reste soumise à la validation du responsable.</p>
+                    </div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_cyberdesk_request_list" model="ir.ui.view">
+        <field name="name">crm.lead.cyberdesk.list</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <list string="Demandes d'audit" default_order="cyberdesk_score desc, create_date asc" decoration-danger="cyberdesk_proposed_priority == 'high'" decoration-warning="cyberdesk_ai_state == 'error'">
+                <field name="name"/>
+                <field name="partner_name" optional="show"/>
+                <field name="cyberdesk_service_type"/>
+                <field name="expected_revenue" optional="show"/>
+                <field name="probability" optional="show"/>
+                <field name="cyberdesk_declared_urgency"/>
+                <field name="cyberdesk_deadline"/>
+                <field name="cyberdesk_score"/>
+                <field name="cyberdesk_proposed_priority" widget="badge"/>
+                <field name="cyberdesk_needs_review" optional="show"/>
+                <field name="cyberdesk_ai_state" widget="badge"/>
+                <field name="cyberdesk_priority_validated" optional="hide"/>
+                <field name="stage_id"/>
+                <field name="user_id" optional="show"/>
+                <field name="cyberdesk_project_task_id" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_cyberdesk_request_search" model="ir.ui.view">
+        <field name="name">crm.lead.cyberdesk.search</field>
+        <field name="model">crm.lead</field>
+        <field name="arch" type="xml">
+            <search string="Demandes CyberDesk">
+                <field name="name"/>
+                <field name="partner_id"/>
+                <field name="user_id"/>
+                <filter name="pending_analysis" string="À analyser" domain="[('cyberdesk_ai_state', '=', 'pending')]"/>
+                <filter name="high_priority" string="Priorité élevée" domain="[('cyberdesk_proposed_priority', '=', 'high')]"/>
+                <filter name="needs_review" string="À compléter" domain="[('cyberdesk_needs_review', '=', True)]"/>
+                <filter name="analysis_error" string="Analyse en erreur" domain="[('cyberdesk_ai_state', '=', 'error')]"/>
+                <separator/>
+                <filter name="by_stage" string="Étape commerciale" context="{'group_by': 'stage_id'}"/>
+                <filter name="by_service" string="Prestation" context="{'group_by': 'cyberdesk_service_type'}"/>
+                <filter name="by_priority" string="Priorité proposée" context="{'group_by': 'cyberdesk_proposed_priority'}"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_cyberdesk_requests" model="ir.actions.act_window">
+        <field name="name">Demandes d'audit</field>
+        <field name="res_model">crm.lead</field>
+        <field name="view_mode">list,kanban,form,activity</field>
+        <field name="view_id" ref="view_cyberdesk_request_list"/>
+        <field name="search_view_id" ref="view_cyberdesk_request_search"/>
+        <field name="domain">[('is_cyberdesk', '=', True)]</field>
+        <field name="context">{'default_is_cyberdesk': True, 'default_type': 'opportunity', 'cyberdesk_only': True}</field>
+        <field name="help" type="html"><p class="o_view_nocontent_smiling_face">Les demandes du formulaire apparaissent ici.</p><p>Analysez le besoin, vérifiez la priorité et créez la mission après validation.</p></field>
+    </record>
+    <record id="action_cyberdesk_missions" model="ir.actions.act_window">
+        <field name="name">Missions de cybersécurité</field>
+        <field name="res_model">project.task</field>
+        <field name="view_mode">kanban,list,form,activity</field>
+        <field name="domain">[('cyberdesk_lead_id', '!=', False)]</field>
+    </record>
+    <menuitem id="menu_cyberdesk_root" name="CyberDesk AI" sequence="5" groups="cyberdesk_ai.group_cyberdesk_user" web_icon="cyberdesk_ai,static/description/icon.svg"/>
+    <menuitem id="menu_cyberdesk_requests" name="Demandes d'audit" parent="menu_cyberdesk_root" action="action_cyberdesk_requests" sequence="10"/>
+    <menuitem id="menu_cyberdesk_missions" name="Missions" parent="menu_cyberdesk_root" action="action_cyberdesk_missions" sequence="20"/>
+</odoo>

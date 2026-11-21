@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_cyberdesk" model="ir.ui.view">
+        <field name="name">res.config.settings.cyberdesk</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app string="CyberDesk AI" name="cyberdesk_ai" groups="base.group_system">
+                    <block title="Organisation des demandes">
+                        <setting string="Équipe CRM" help="Les demandes du formulaire sont affectées à cette équipe.">
+                            <field name="cyberdesk_crm_team_id"/>
+                        </setting>
+                        <setting string="Projet des missions" help="Le responsable crée les missions dans ce projet après validation de la priorité.">
+                            <field name="cyberdesk_project_id"/>
+                        </setting>
+                    </block>
+                    <block title="Analyse Gemini">
+                        <setting string="Clé API Gemini" help="La clé reste côté serveur et est accessible uniquement aux administrateurs.">
+                            <field name="cyberdesk_gemini_api_key" password="True" placeholder="Renseigner votre clé API"/>
+                        </setting>
+                        <setting string="Modèle" help="Le modèle doit être disponible pour votre clé Gemini.">
+                            <field name="cyberdesk_gemini_model"/>
+                        </setting>
+                        <setting string="Analyse automatique" help="Toutes les cinq minutes, au maximum cinq nouvelles demandes sont analysées. Les appels utilisent votre compte Gemini.">
+                            <field name="cyberdesk_auto_analysis"/>
+                        </setting>
+                    </block>
+                    <block title="Utilisation des données">
+                        <div class="text-muted">L'analyse transmet à Gemini le besoin, le périmètre, les contraintes, l'urgence et l'échéance. Les coordonnées de contact ne sont pas ajoutées à la requête. Vérifiez le contenu libre avant analyse. Les recommandations restent préliminaires et la priorité est validée par un responsable.</div>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+    <record id="action_cyberdesk_settings" model="ir.actions.act_window">
+        <field name="name">Paramètres CyberDesk</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+        <field name="context">{'module': 'cyberdesk_ai', 'bin_size': False}</field>
+    </record>
+    <menuitem id="menu_cyberdesk_settings" name="Paramètres" parent="menu_cyberdesk_root" action="action_cyberdesk_settings" sequence="90" groups="base.group_system"/>
+</odoo>

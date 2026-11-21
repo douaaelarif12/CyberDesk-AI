@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <!-- The CyberDesk shell is isolated to its dedicated Website. -->
+    <template id="website_cyberdesk_layout" name="CyberDesk — Navigation et pied de page" inherit_id="website.layout" priority="1000">
+        <xpath expr="//div[@id='wrapwrap']" position="before">
+            <t t-set="cd_is_site" t-value="(website and (website.homepage_url == '/cyberdesk' or website.name == 'CyberDesk')) or request.httprequest.path in ('/cyberdesk', '/demander-un-audit', '/demande-audit-envoyee')"/>
+        </xpath>
+        <xpath expr="//div[@id='wrapwrap']/header[@id='top']" position="attributes">
+            <attribute name="t-if">not no_header and not cd_is_site</attribute>
+        </xpath>
+        <xpath expr="//div[@id='wrapwrap']/header[@id='top']" position="after">
+            <header t-if="cd_is_site and not no_header" id="top" class="cd-site-header" data-name="CyberDesk Navigation">
+                <div class="cd-shell cd-site-header-inner">
+                    <a href="/cyberdesk" class="cd-site-brand" aria-label="CyberDesk AI — Accueil">
+                        <span class="cd-brand-mark" aria-hidden="true"><i/><i/><i/></span>
+                        <span class="cd-brand-name">CyberDesk <small>AI CONSULTING</small></span>
+                    </a>
+                    <nav class="cd-site-nav" aria-label="Navigation principale">
+                        <a href="/cyberdesk">Accueil</a>
+                        <a href="/cyberdesk#prestations">Solutions</a>
+                        <a href="/cyberdesk#methode">Notre méthode</a>
+                        <a t-if="request.env.user._is_public()" href="/web/login?redirect=/odoo" class="cd-site-login">Connexion</a>
+                        <a t-else="" href="/odoo" class="cd-site-login">Espace cabinet</a>
+                        <a href="/demander-un-audit" class="cd-site-cta">Démarrer une demande <span aria-hidden="true">↗</span></a>
+                    </nav>
+                </div>
+            </header>
+        </xpath>
+        <xpath expr="//div[@id='wrapwrap']/footer[@id='bottom']" position="attributes">
+            <attribute name="t-if">not no_footer and not cd_is_site</attribute>
+        </xpath>
+        <xpath expr="//div[@id='wrapwrap']/footer[@id='bottom']" position="after">
+            <footer t-if="cd_is_site and not no_footer" id="bottom" class="cd-site-footer" data-name="CyberDesk Pied de page">
+                <div class="cd-shell">
+                    <div class="cd-site-footer-main">
+                        <div class="cd-footer-about"><a href="/cyberdesk" class="cd-footer-brand">CyberDesk <span>AI</span></a><p>Une plateforme claire pour recevoir, qualifier et organiser les demandes d’audit de cybersécurité dans Odoo.</p></div>
+                        <nav class="cd-footer-links" aria-label="Navigation de pied de page"><strong>Explorer</strong><a href="/cyberdesk">Accueil</a><a href="/cyberdesk#prestations">Solutions</a><a href="/cyberdesk#methode">Notre méthode</a></nav>
+                        <div class="cd-footer-contact"><strong>Contact du projet</strong><a href="mailto:elarifdouaa@gmail.com">elarifdouaa@gmail.com</a><small>Présentation, examen et portfolio.</small></div>
+                    </div>
+                    <div class="cd-site-footer-bottom"><span>CyberDesk AI · Projet ERP/CRM fonctionnel</span><span>Données de démonstration uniquement · Aucun secret technique</span></div>
+                </div>
+            </footer>
+        </xpath>
+        <xpath expr="//head" position="inside">
+            <t t-if="cd_is_site">
+                <style>.oe_login_form.d-none{display:block!important;}</style>
+            </t>
+        </xpath>
+    </template>
+</odoo>

@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="action_report_cyberdesk_mission" model="ir.actions.report">
+        <field name="name">Rapport de mission CyberDesk</field>
+        <field name="model">project.task</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">cyberdesk_ai.report_cyberdesk_mission_document</field>
+        <field name="binding_model_id" ref="project.model_project_task"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[(4, ref('cyberdesk_ai.group_cyberdesk_user'))]"/>
+        <field name="print_report_name">'CyberDesk - %s' % (object.name)</field>
+    </record>
+
+    <template id="report_cyberdesk_mission_document">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="task">
+                <t t-set="lead" t-value="task.cyberdesk_lead_id"/>
+                <t t-set="o" t-value="task"/>
+                <t t-call="web.external_layout">
+                    <div class="page" style="color:#17343e;font-family:Arial,sans-serif;">
+                        <div style="padding:22px 25px;margin-bottom:22px;background:#092331;color:#ffffff;border-radius:8px;">
+                            <table style="width:100%;border:0;"><tr>
+                                <td><div style="font-size:10px;letter-spacing:1.5px;color:#9debd4;font-weight:bold;">Rapport de mission CyberDesk</div><h2 style="margin:8px 0 0;color:#ffffff;font-size:24px;"><span t-field="task.name"/></h2></td>
+                                <td style="width:95px;text-align:right;"><span style="display:inline-block;padding:7px 10px;border:1px solid #9debd4;color:#9debd4;border-radius:16px;font-size:9px;">CONFIDENTIEL</span></td>
+                            </tr></table>
+                        </div>
+                        <h3 style="margin:0 0 10px;color:#078c7c;font-size:12px;letter-spacing:1px;text-transform:uppercase;">Synthèse de la mission</h3>
+                        <table class="table table-sm table-borderless" style="margin-bottom:22px;background:#f5f8f7;border-left:4px solid #17b39d;">
+                            <tbody>
+                                <tr><th>Référence CRM</th><td>CyberDesk #<span t-field="lead.id"/></td></tr>
+                                <tr><th>Client</th><td><span t-field="task.partner_id"/></td></tr>
+                                <tr><th>Projet</th><td><span t-field="task.project_id"/></td></tr>
+                                <tr><th>Responsable(s)</th><td><span t-field="task.user_ids"/></td></tr>
+                                <tr><th>Échéance</th><td><span t-field="task.date_deadline"/></td></tr>
+                                <tr><th>Prestation</th><td><span t-field="lead.cyberdesk_service_type"/></td></tr>
+                                <tr><th>Priorité validée</th><td><span t-field="lead.cyberdesk_validated_priority"/></td></tr>
+                                <tr><th>Score Python</th><td><span t-field="lead.cyberdesk_score"/>/100</td></tr>
+                            </tbody>
+                        </table>
+
+                        <h4 style="margin-top:24px;padding-bottom:7px;color:#092331;border-bottom:2px solid #17b39d;">Besoin et périmètre</h4>
+                        <p><strong>Périmètre :</strong> <span t-field="lead.cyberdesk_scope"/></p>
+                        <p><strong>Contraintes :</strong> <span t-field="lead.cyberdesk_constraints"/></p>
+
+                        <h4 style="margin-top:24px;padding-bottom:7px;color:#092331;border-bottom:2px solid #17b39d;">Qualification assistée</h4>
+                        <p><strong>Résumé à vérifier :</strong> <span t-field="lead.cyberdesk_summary"/></p>
+                        <p><strong>Risques signalés :</strong> <span t-field="lead.cyberdesk_risks"/></p>
+                        <p><strong>Recommandations préliminaires :</strong> <span t-field="lead.cyberdesk_recommendations"/></p>
+                        <p><strong>Informations à compléter :</strong> <span t-field="lead.cyberdesk_missing_info"/></p>
+                        <p style="padding:10px 12px;color:#45626a;background:#eaf6f2;border-radius:5px;font-size:10px;"><strong>Gouvernance :</strong> Gemini assiste la qualification. Le score est calculé séparément par Python et la priorité reste validée par un responsable.</p>
+
+                        <h4 style="margin-top:24px;padding-bottom:7px;color:#092331;border-bottom:2px solid #17b39d;">Plan de travail</h4>
+                        <table class="table table-sm" style="border-color:#dbe7e5;">
+                            <thead style="background:#092331;color:#ffffff;"><tr><th>Étape</th><th>Responsables</th><th>État</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="task.child_ids" t-as="subtask">
+                                    <td><span t-field="subtask.name"/></td>
+                                    <td><span t-field="subtask.user_ids"/></td>
+                                    <td><span t-field="subtask.stage_id"/></td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                        <h4 style="margin-top:24px;padding-bottom:7px;color:#092331;border-bottom:2px solid #17b39d;">Registre des preuves</h4>
+                        <table class="table table-sm" style="border-color:#dbe7e5;">
+                            <thead style="background:#092331;color:#ffffff;"><tr><th>Titre</th><th>Type</th><th>Fichier</th><th>Auteur</th><th>Empreinte SHA-256</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="task.cyberdesk_evidence_ids" t-as="evidence">
+                                    <td><span t-field="evidence.name"/></td>
+                                    <td><span t-field="evidence.evidence_type"/></td>
+                                    <td><span t-field="evidence.filename"/></td>
+                                    <td><span t-field="evidence.uploaded_by"/></td>
+                                    <td style="font-size:8px;word-break:break-all;"><span t-field="evidence.checksum"/></td>
+                                </tr>
+                                <tr t-if="not task.cyberdesk_evidence_ids"><td colspan="5" class="text-muted">Aucune preuve enregistrée.</td></tr>
+                            </tbody>
+                        </table>
+
+                        <p style="margin-top:24px;padding:11px 13px;border-left:4px solid #17b39d;background:#f5f8f7;color:#536b72;font-size:10px;">
+                            Document confidentiel généré depuis Odoo. Les fichiers de preuve restent soumis aux droits d'accès de CyberDesk AI.
+                        </p>
+                    </div>
+                </t>
+            </t>
+        </t>
+    </template>
+</odoo>
