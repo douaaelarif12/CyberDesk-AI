@@ -2,6 +2,25 @@
 
 Module local de gestion des demandes de prestations de cybersécurité. Le projet étend le CRM et Project et ajoute un formulaire Web, une analyse Gemini structurée, un score de priorité explicable, un tableau de bord, un registre sécurisé de preuves et un rapport de mission QWeb.
 
+## Aperçu de l’interface
+
+### Accueil CyberDesk AI
+
+![Accueil CyberDesk AI sur ordinateur](docs/screenshots/cyberdesk-home-desktop.png)
+
+### Formulaire de demande d’audit
+
+![Formulaire CyberDesk AI sur ordinateur](docs/screenshots/cyberdesk-form-desktop.png)
+
+<details>
+<summary>Voir les captures mobiles</summary>
+
+![Accueil CyberDesk AI sur mobile](docs/screenshots/cyberdesk-home-mobile.png)
+
+![Formulaire CyberDesk AI sur mobile](docs/screenshots/cyberdesk-form-mobile.png)
+
+</details>
+
 ## Accès local
 
 - Cabinet : http://localhost:8069/cyberdesk
