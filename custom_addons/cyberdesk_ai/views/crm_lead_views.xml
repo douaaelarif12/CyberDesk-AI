@@ -82,7 +82,7 @@
         <field name="name">crm.lead.cyberdesk.list</field>
         <field name="model">crm.lead</field>
         <field name="arch" type="xml">
-            <list string="Demandes d'audit" default_order="cyberdesk_score desc, create_date asc" decoration-danger="cyberdesk_proposed_priority == 'high'" decoration-warning="cyberdesk_ai_state == 'error'">
+            <list string="Demandes d'audit" default_order="cyberdesk_score desc, create_date asc" decoration-danger="cyberdesk_score &gt;= 80" decoration-warning="cyberdesk_score &gt;= 60 and cyberdesk_score &lt; 80">
                 <field name="name"/>
                 <field name="partner_name" optional="show"/>
                 <field name="cyberdesk_service_type"/>
@@ -90,8 +90,8 @@
                 <field name="probability" optional="show"/>
                 <field name="cyberdesk_declared_urgency"/>
                 <field name="cyberdesk_deadline"/>
-                <field name="cyberdesk_score"/>
-                <field name="cyberdesk_proposed_priority" widget="badge"/>
+                <field name="cyberdesk_score" decoration-danger="cyberdesk_score &gt;= 80" decoration-warning="cyberdesk_score &gt;= 60 and cyberdesk_score &lt; 80"/>
+                <field name="cyberdesk_proposed_priority" widget="badge" decoration-danger="cyberdesk_score &gt;= 80" decoration-warning="cyberdesk_score &gt;= 60 and cyberdesk_score &lt; 80"/>
                 <field name="cyberdesk_needs_review" optional="show"/>
                 <field name="cyberdesk_ai_state" widget="badge"/>
                 <field name="cyberdesk_priority_validated" optional="hide"/>

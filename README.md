@@ -50,11 +50,13 @@ Sans clé Gemini, la qualification et la validation manuelles restent possibles.
 
 Le score est calculé par Python : urgence 0/15/30 points, risques signalés 0/15/25/40 points, échéance 0/15/25/30 points. Une échéance dans deux jours ou dépassée ajoute 30 points ; dans sept jours 25 ; dans trente jours 15. Le total est borné à 100. La priorité est normale sous 40, moyenne de 40 à 69, élevée à partir de 70. Les inconnues déclenchent un signalement de qualification : un faible score provisoire ne signifie pas que le risque réel est faible.
 
+Dans la liste des demandes d'audit, la couleur du score est orange de 60 à 79 et rouge de 80 à 100. Ces seuils visuels sont distincts des catégories de priorité ci-dessus.
+
 ## Gemini et données
 
 La clé se renseigne dans les paramètres administrateur et reste côté serveur. Le modèle est configurable. Le code utilise un seul appel REST borné, une sortie JSON contrôlée et des erreurs lisibles pour les quotas, délais et réponses invalides. Aucun entraînement de modèle n'est nécessaire.
 
-Sur cette installation, une clé est configurée et le modèle actif est `gemini-3.1-flash-lite`. Le **6 novembre 2026**, une analyse réelle de la demande fictive Beta a réussi en 2,78 s : catégorie réseau, résumé et recommandations enregistrés, état « Analysée » et score métier de 30/100. Un essai antérieur avec `gemini-3.8-flash` avait répondu HTTP 503. Cet essai réussi confirme le fonctionnement sur un exemple ; l’évaluation qualitative sur les 12 cas et le test de l’analyse automatique restent à faire.
+Le **2 décembre 2026**, l'installation locale utilise `gemini-3.5-flash-lite`, après des réponses HTTP 503 du modèle précédent. Une analyse réelle de NexaShield a réussi et les demandes actives en erreur ont été retraitées. La clé est restée inchangée. Le modèle et la clé restent des paramètres locaux à configurer sur chaque installation ; ils ne sont pas importés depuis ce dépôt. Les validations antérieures sont détaillées dans la section Validation.
 
 Les coordonnées structurées du client ne sont pas envoyées à Gemini. Le texte libre peut toutefois contenir des informations sensibles : vérifier le contenu et les règles du cabinet avant d'activer l'analyse. Le masquage automatique d'e-mails et de téléphones est une aide et ne garantit pas une anonymisation complète.
 
@@ -73,6 +75,8 @@ L'analyse automatique est désactivée par défaut et reste désactivée sur cet
 Les exemples préparés sont identifiés par **Démonstration CyberDesk** et par les références externes `cyberdesk_setup.*`. Une demande saisie ensuite par le formulaire ne reçoit pas automatiquement ces marqueurs. Ces exemples sont distincts d'une évaluation réelle du modèle.
 
 Une mission reprend les informations au moment de sa création. Si le besoin change ensuite, le responsable doit mettre à jour la mission existante : le bouton évite les doublons et ne remplace pas automatiquement son contenu. Il crée ou complète six sous-tâches standard sans supprimer, renommer ou écraser les tâches ajoutées manuellement.
+
+Les sous-tâches reçoivent automatiquement une description du travail à réaliser avec le nom de la mission et du client. Les descriptions vides peuvent être complétées sans remplacer les consignes déjà saisies. Cette génération utilise des modèles de texte locaux et ne nécessite pas Gemini.
 
 Les preuves sont stockées dans le modèle `cyberdesk.evidence`, rattachées uniquement à une mission issue du CRM. Un consultant peut gérer les preuves des missions auxquelles il est affecté ; la suppression reste réservée au responsable. Le rapport n'embarque pas le contenu binaire : il référence le titre, le fichier, l'auteur et l'empreinte de chaque preuve.
 

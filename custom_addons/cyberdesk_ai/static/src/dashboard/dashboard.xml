@@ -8,19 +8,19 @@
                     <h1>Tableau de bord</h1>
                     <p>Une vue claire des demandes, des missions et des preuves accessibles selon vos droits.</p>
                 </div>
-                <button type="button" class="o_cd_refresh" t-on-click="load">
+                <button type="button" class="o_cd_refresh" t-on-click="this.load">
                     <i class="fa fa-refresh" aria-hidden="true"/> Actualiser
                 </button>
             </header>
 
-            <div t-if="state.loading" class="o_cd_loading" role="status">
+            <div t-if="this.state.loading" class="o_cd_loading" role="status">
                 <i class="fa fa-spinner fa-spin fa-2x" aria-hidden="true"/>
                 <span>Chargement du tableau de bord…</span>
             </div>
 
-            <main t-elif="state.data" class="o_cd_dashboard_body">
+            <main t-elif="this.state.data" class="o_cd_dashboard_body">
                 <section class="o_cd_metric_grid" aria-label="Indicateurs des demandes">
-                    <button type="button" class="o_cd_metric" t-foreach="state.data.cards" t-as="card" t-key="card.key"
+                    <button type="button" class="o_cd_metric" t-foreach="this.state.data.cards" t-as="card" t-key="card.key"
                             t-on-click="() => this.openRequests(card.domain)">
                         <span class="o_cd_metric_icon"><i class="fa fa-shield" aria-hidden="true"/></span>
                         <span class="o_cd_metric_content">
@@ -32,32 +32,32 @@
                 </section>
 
                 <section class="o_cd_resource_grid" aria-label="Ressources CyberDesk">
-                    <button type="button" class="o_cd_resource" t-on-click="openMissions">
+                    <button type="button" class="o_cd_resource" t-on-click="this.openMissions">
                         <span><i class="fa fa-tasks" aria-hidden="true"/> Missions CyberDesk</span>
-                        <strong t-out="state.data.mission_count"/>
+                        <strong t-out="this.state.data.mission_count"/>
                     </button>
-                    <button type="button" class="o_cd_resource" t-on-click="openEvidence">
+                    <button type="button" class="o_cd_resource" t-on-click="this.openEvidence">
                         <span><i class="fa fa-lock" aria-hidden="true"/> Preuves techniques</span>
-                        <strong t-out="state.data.evidence_count"/>
+                        <strong t-out="this.state.data.evidence_count"/>
                     </button>
                 </section>
 
                 <section class="o_cd_priority_panel" aria-labelledby="cyberdesk-priority-title">
                     <div class="o_cd_panel_header">
                         <div><p>File de traitement</p><h2 id="cyberdesk-priority-title">Demandes prioritaires</h2></div>
-                        <span><t t-out="state.data.rows.length"/> demande(s)</span>
+                        <span><t t-out="this.state.data.rows.length"/> demande(s)</span>
                     </div>
                     <div class="table-responsive">
                         <table class="table align-middle mb-0">
                             <thead><tr><th>Demande</th><th>Client</th><th>Score</th><th>Priorité</th><th>Analyse</th><th>Échéance</th><th class="text-end">Action</th></tr></thead>
                             <tbody>
-                                <tr t-foreach="state.data.rows" t-as="row" t-key="row.id">
+                                <tr t-foreach="this.state.data.rows" t-as="row" t-key="row.id">
                                     <td class="fw-semibold" t-out="row.name"/><td t-out="row.client"/>
                                     <td><span class="o_cd_score"><t t-out="row.score"/>/100</span></td>
                                     <td t-out="row.priority"/><td t-out="row.ai_state"/><td t-out="row.deadline || 'À préciser'"/>
                                     <td class="text-end"><button type="button" class="o_cd_open" t-on-click="() => this.openLead(row.id)">Ouvrir <i class="fa fa-arrow-right ms-1" aria-hidden="true"/></button></td>
                                 </tr>
-                                <tr t-if="!state.data.rows.length"><td colspan="7" class="o_cd_empty">Aucune demande active.</td></tr>
+                                <tr t-if="!this.state.data.rows.length"><td colspan="7" class="o_cd_empty">Aucune demande active.</td></tr>
                             </tbody>
                         </table>
                     </div>

@@ -3,9 +3,12 @@
 __pycache__/
 *.py[cod]
 .env
+.env.*
+!.env.example
 output/
 artifacts/
 tmp/
+web_reports/
 outputs/
 *.log
 .pytest_cache/

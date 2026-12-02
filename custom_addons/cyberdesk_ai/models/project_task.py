@@ -1,7 +1,8 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
+from odoo.tools.mail import is_html_empty
 
-from .crm_lead import _MISSION_WRITE_TOKEN
+from .crm_lead import _MISSION_WRITE_TOKEN, cyberdesk_subtask_description
 
 
 class ProjectTask(models.Model):
@@ -38,6 +39,12 @@ class ProjectTask(models.Model):
     def create(self, vals_list):
         for vals in vals_list:
             self._cyberdesk_check_origin_values(vals, creating=True)
+            parent_id = vals.get("parent_id", self.env.context.get("default_parent_id"))
+            description = vals.get("description", self.env.context.get("default_description"))
+            if parent_id and is_html_empty(description):
+                parent = self.browse(parent_id)
+                if parent.cyberdesk_lead_id:
+                    vals["description"] = cyberdesk_subtask_description(vals.get("name"), parent)
         return super().create(vals_list)
 
     def write(self, vals):

@@ -5,7 +5,7 @@ import pytz
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
-from odoo.tools.mail import html2plaintext
+from odoo.tools.mail import html2plaintext, is_html_empty
 
 from ..services.gemini_service import DEFAULT_MODEL, GeminiError, analyze_request, calculate_priority
 
@@ -40,6 +40,31 @@ CYBERDESK_MISSION_SUBTASK_NAMES = (
     "Vérification de l’intégration Gemini et de la protection des secrets",
     "Synthèse des résultats et rapport final",
 )
+CYBERDESK_MISSION_SUBTASK_DESCRIPTIONS = dict(zip(CYBERDESK_MISSION_SUBTASK_NAMES, (
+    "Définir avec le client les objectifs, les systèmes concernés et les limites des vérifications. Confirmer les contraintes, les échéances et les autorisations avant toute intervention. Préparer une fiche de cadrage validée qui servira de référence pendant la mission.",
+    "Vérifier les parcours de connexion et les autorisations des différents profils dans le périmètre convenu. Contrôler qu’un utilisateur accède uniquement aux fonctions et informations autorisées. Consigner les observations et les corrections proposées dans une fiche de vérification accompagnée de preuves.",
+    "Vérifier les champs obligatoires, les messages de validation et la confirmation d’envoi du formulaire. Contrôler que les informations saisies créent correctement une demande dans le CRM. Préparer un compte rendu des scénarios essayés et des éventuels écarts à transmettre au responsable.",
+    "Contrôler les droits du consultant et du responsable sur les demandes d’audit, les missions et les sous-tâches. Vérifier la visibilité des dossiers et les actions autorisées pour chaque profil. Documenter les résultats attendus et observés, puis proposer les corrections nécessaires aux accès.",
+    "Vérifier le modèle Gemini et l’accès réservé aux paramètres de la clé API. Contrôler une réponse valide ainsi que le traitement des erreurs de connexion ou de quota. Préparer une fiche de contrôle du fonctionnement observé sans inclure de clé ni d’information confidentielle.",
+    "Rassembler les observations, les recommandations et les documents de preuve produits pendant la mission. Vérifier leur cohérence avec le périmètre convenu et préciser les points restant à traiter. Préparer le rapport final, puis le soumettre au responsable pour revue avant la clôture.",
+)))
+
+
+def cyberdesk_subtask_description(name, mission):
+    """Describe planned work using escaped mission context, without an AI call."""
+    instructions = CYBERDESK_MISSION_SUBTASK_DESCRIPTIONS.get(name) or (
+        "Réaliser le travail prévu par cette sous-tâche dans le périmètre autorisé de la mission. "
+        "Consigner les observations, joindre les preuves utiles et signaler au responsable les points à traiter. "
+        "Soumettre le compte rendu pour revue avant de terminer la sous-tâche."
+    )
+    return Markup(
+        "<p><strong>Sous-tâche :</strong> %s</p>"
+        "<p><strong>Mission :</strong> %s<br/><strong>Client :</strong> %s</p>"
+        "<p><strong>Travail à réaliser</strong></p><p>%s</p>"
+    ) % (escape(name or "Sous-tâche"), escape(mission.name),
+         escape(mission.partner_id.display_name or "À préciser avec le responsable"), escape(instructions))
+
+
 SOURCE_FIELDS = {
     "description", "cyberdesk_service_type", "cyberdesk_declared_urgency",
     "cyberdesk_deadline", "cyberdesk_scope", "cyberdesk_constraints",
@@ -379,18 +404,22 @@ class CrmLead(models.Model):
         return output
 
     def _cyberdesk_ensure_mission_subtasks(self, mission):
-        """Create only the missing standard subtasks for one CyberDesk mission.
+        """Create missing standard subtasks and describe existing empty ones.
 
         The CRM relation belongs exclusively to the parent task. Existing child
-        tasks, including manually created ones, are deliberately left intact.
+        tasks keep their manually entered content and progress.
         """
         self.ensure_one()
         mission.ensure_one()
         task_model = self.env["project.task"]
-        existing_names = set(task_model.search([
+        existing = task_model.search([
             ("parent_id", "=", mission.id),
             ("name", "in", list(CYBERDESK_MISSION_SUBTASK_NAMES)),
-        ]).mapped("name"))
+        ])
+        for subtask in existing:
+            if is_html_empty(subtask.description):
+                subtask.description = cyberdesk_subtask_description(subtask.name, mission)
+        existing_names = set(existing.mapped("name"))
         missing_names = [
             name for name in CYBERDESK_MISSION_SUBTASK_NAMES
             if name not in existing_names
@@ -400,6 +429,7 @@ class CrmLead(models.Model):
                 "name": name,
                 "project_id": mission.project_id.id,
                 "parent_id": mission.id,
+                "description": cyberdesk_subtask_description(name, mission),
             } for name in missing_names])
 
     def action_cyberdesk_create_mission(self):
