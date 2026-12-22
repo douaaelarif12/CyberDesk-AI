@@ -100,6 +100,10 @@ class CyberdeskWebsite(http.Controller):
                 methods=['GET', 'POST'], csrf=True, sitemap=True)
     def audit_request(self, **submitted):
         if request.httprequest.method == 'GET':
+            # The home page service cards link here with ?prestation=<service key>.
+            service = submitted.get('prestation')
+            if service in dict(SERVICE_OPTIONS):
+                return self._render_form({'service': service, 'urgency': 'low', 'risk': 'unknown'})
             return self._render_form()
 
         # The field is hidden to people but remains visible to simple form bots.

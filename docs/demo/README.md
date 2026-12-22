@@ -50,7 +50,7 @@ Salma Bennani est la responsable informatique de la Clinique Horizon. Elle deman
 
 ## Version de A à Z
 
-`CyberDesk_AI_demo_A_a_Z.mp4` : 1920×1080, H.264, 30 images/s, 3 min 02, 14,1 Mo, voix française à la première personne (voix de synthèse « Microsoft Julie », générée en local), écran entier sans texte ajouté. Une image par passage dans `controle_A_a_Z/`. Filmée le 22 décembre 2026 avec le module 20.0.1.4.0.
+`CyberDesk_AI_demo_A_a_Z.mp4` : 1920×1080, H.264, 30 images/s, 3 min 02, 14,7 Mo, voix française à la première personne (voix de synthèse « Microsoft Julie », générée en local), écran entier sans texte ajouté. Une image par passage dans `controle_A_a_Z/`. Filmée le 22 décembre 2026 avec le module 20.0.1.4.0.
 
 Imane Rami, de la Pharmacie Atlas (personne et société fictives), demande un test d’intrusion de sa boutique en ligne et signale un incident récent. Douaa EL ARIF traite la demande jusqu’au rapport.
 

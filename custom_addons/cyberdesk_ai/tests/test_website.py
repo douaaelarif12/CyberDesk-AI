@@ -145,6 +145,17 @@ class TestCyberdeskWebsite(HttpCase):
         # medium urgency 15 + declared incident 40, no deadline.
         self.assertEqual((lead.cyberdesk_score, lead.cyberdesk_proposed_priority), (55, 'medium'))
 
+    def test_service_cards_preselect_the_form(self):
+        home = html.fromstring(self.url_open('/cyberdesk').content)
+        self.assertEqual(
+            home.xpath('//section[@id="prestations"]//a[@class="cd-service-cta"]/@href'),
+            ['/demander-un-audit?prestation=web', '/demander-un-audit?prestation=network',
+             '/demander-un-audit?prestation=compliance'],
+        )
+        for key, expected in (('network', 'network'), ('inconnue', 'unknown')):
+            page = html.fromstring(self.url_open('/demander-un-audit?prestation=%s' % key).content)
+            self.assertEqual(page.xpath('//select[@name="service"]/option[@selected]/@value'), [expected])
+
     def test_form_offers_the_risk_question(self):
         page = html.fromstring(self.url_open('/demander-un-audit').content)
         self.assertEqual(
