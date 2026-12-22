@@ -13,7 +13,7 @@ from odoo.tests import TransactionCase, tagged
 from odoo.tests.common import new_test_user
 
 from ..models.crm_lead import CYBERDESK_MISSION_SUBTASK_NAMES
-from ..services.gemini_service import GeminiError, calculate_priority, validate_analysis
+from ..services.gemini_service import GeminiError, calculate_priority, effective_risk_level, validate_analysis
 
 
 @tagged("post_install", "-at_install")
@@ -490,3 +490,115 @@ class TestCyberdeskBackend(TransactionCase):
         self.assertEqual(analyze.call_count, 5)
         self.assertEqual(sum(row["cyberdesk_ai_state"] == "done" for row in states), 5)
         self.assertEqual(sum(row["cyberdesk_ai_state"] == "pending" for row in states), 3)
+
+    def test_declared_risk_feeds_score_and_review(self):
+        self.assertEqual(effective_risk_level("unknown", "unknown"), "unknown")
+        self.assertEqual(effective_risk_level("unknown", "none"), "none")
+        self.assertEqual(effective_risk_level("unknown", "incident"), "high")
+        self.assertEqual(effective_risk_level("low", "suspected"), "medium")
+        self.assertEqual(effective_risk_level("high", "none"), "high")
+        lead = self.lead
+        lead.cyberdesk_deadline = False
+        self.assertEqual(lead.cyberdesk_score, 30)
+        self.assertTrue(lead.cyberdesk_needs_review)
+        lead.cyberdesk_declared_risk = "incident"
+        self.assertEqual((lead.cyberdesk_score, lead.cyberdesk_proposed_priority), (70, "high"))
+        self.assertIn("risques signalés : 40/40", lead.cyberdesk_score_details)
+        lead.cyberdesk_declared_risk = "none"
+        self.assertEqual(lead.cyberdesk_score, 30)
+        # Changing the client's answer invalidates an earlier approval.
+        lead.action_cyberdesk_validate_priority()
+        lead.cyberdesk_declared_risk = "suspected"
+        self.assertFalse(lead.cyberdesk_priority_validated)
+        self.assertEqual(lead.cyberdesk_score, 55)
+
+    def test_declared_risk_avoids_asking_again_for_risks(self):
+        valid = {
+            "service_type": "web", "summary": "Audit demandé.", "risk_level": "unknown",
+            "risks": [], "declared_urgency": "unknown", "deadline": None,
+            "scope": "Portail", "constraints": "", "recommendations": [], "missing_info": [],
+        }
+        self.assertFalse(validate_analysis(dict(valid, missing_info=[]), "none")["missing_info"])
+        self.assertTrue(validate_analysis(dict(valid, missing_info=[]), "unknown")["missing_info"])
+
+    def _pipeline(self):
+        team = self.env["crm.team"].create({"name": "CyberDesk étapes test", "company_id": self.env.company.id})
+        names = ("Nouvelle demande", "Qualification", "Proposition envoyée", "Demande acceptée", "Demande refusée")
+        stages = self.env["crm.stage"].create([
+            {"name": name, "sequence": 500 + index * 10, "team_ids": [(6, 0, team.ids)]}
+            for index, name in enumerate(names)
+        ])
+        self.lead.write({"team_id": team.id, "stage_id": stages[0].id})
+        return dict(zip(names, stages))
+
+    def test_validation_and_mission_move_request_forward_in_pipeline(self):
+        stages = self._pipeline()
+        self.lead.action_cyberdesk_validate_priority()
+        self.assertEqual(self.lead.stage_id, stages["Qualification"])
+        self.assertEqual(self.lead.probability, 40.0)
+        self.lead.action_cyberdesk_create_mission()
+        self.assertEqual(self.lead.stage_id, stages["Demande acceptée"])
+        self.assertEqual(self.lead.probability, 90.0)
+        # Never moved backwards: a second validation keeps the accepted stage.
+        self.lead.action_cyberdesk_validate_priority()
+        self.assertEqual(self.lead.stage_id, stages["Demande acceptée"])
+
+    def test_refused_request_is_not_moved_by_validation(self):
+        stages = self._pipeline()
+        self.lead.stage_id = stages["Demande refusée"]
+        self.lead.action_cyberdesk_validate_priority()
+        self.assertEqual(self.lead.stage_id, stages["Demande refusée"])
+
+    def test_mission_links_client_company_and_contact(self):
+        self.lead.write({
+            "partner_name": "Clinique fictive Test", "contact_name": "Salma Test",
+            "email_from": "salma.test@clinique-fictive.example",
+        })
+        self.assertFalse(self.lead.partner_id)
+        self.lead.action_cyberdesk_validate_priority()
+        self.lead.action_cyberdesk_create_mission()
+        mission = self.lead.cyberdesk_project_task_id
+        contact = self.lead.partner_id
+        self.assertEqual(mission.partner_id, contact)
+        self.assertEqual(contact.name, "Salma Test")
+        self.assertEqual(contact.parent_id.name, "Clinique fictive Test")
+        self.assertFalse(contact.parent_id.parent_id)
+        self.assertEqual(contact.email, "salma.test@clinique-fictive.example")
+        for subtask in mission.child_ids:
+            self.assertIn("Clinique fictive Test", html2plaintext(subtask.description))
+            self.assertNotIn("À préciser avec le responsable", html2plaintext(subtask.description))
+        # A second request from the same company reuses the company record.
+        other = self.lead.copy({"name": "Deuxième demande", "contact_name": "Autre Contact"})
+        other.write({"partner_id": False, "partner_name": "Clinique fictive Test", "contact_name": "Autre Contact"})
+        other._cyberdesk_ensure_customer()
+        self.assertEqual(other.partner_id.parent_id, contact.parent_id)
+
+    def test_mission_button_from_crm_form_context_creates_contacts(self):
+        """The real button carries CRM defaults (default_type) that must not reach res.partner."""
+        self.lead.write({"partner_name": "Pharmacie fictive Contexte", "contact_name": "Imane Contexte"})
+        self.lead.action_cyberdesk_validate_priority()
+        crm_context = {"default_type": "opportunity", "search_default_assigned_to_me": 1}
+        self.lead.with_context(**crm_context).action_cyberdesk_create_mission()
+        contact = self.lead.partner_id
+        self.assertEqual(contact.name, "Imane Contexte")
+        self.assertEqual(contact.type, "contact")
+        self.assertEqual(contact.parent_id.name, "Pharmacie fictive Contexte")
+        self.assertEqual(self.lead.cyberdesk_project_task_id.partner_id, contact)
+
+    def test_mission_report_lists_subtasks_in_order_with_state_and_client(self):
+        self.lead.write({"partner_name": "Clinique fictive Rapport", "contact_name": "Contact Rapport"})
+        self.lead.action_cyberdesk_validate_priority()
+        self.lead.action_cyberdesk_create_mission()
+        mission = self.lead.cyberdesk_project_task_id
+        first = mission.child_ids.sorted(lambda t: (t.sequence, t.id))[0]
+        first.state = "1_done"
+        report = self.env.ref("cyberdesk_ai.action_report_cyberdesk_mission")
+        rendered = report._render_qweb_html("cyberdesk_ai.report_cyberdesk_mission_document", mission.ids)[0].decode()
+        text = html2plaintext(rendered)
+        positions = [text.find(name) for name in CYBERDESK_MISSION_SUBTASK_NAMES]
+        self.assertNotIn(-1, positions)
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn("Clinique fictive Rapport", text)
+        self.assertIn("Aucun risque explicite fourni par le client.", text)
+        row = text[positions[0]:positions[1]]
+        self.assertIn("Terminée", row)

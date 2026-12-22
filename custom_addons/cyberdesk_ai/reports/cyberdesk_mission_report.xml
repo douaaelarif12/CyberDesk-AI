@@ -15,6 +15,7 @@
         <t t-call="web.html_container">
             <t t-foreach="docs" t-as="task">
                 <t t-set="lead" t-value="task.cyberdesk_lead_id"/>
+                <t t-set="state_labels" t-value="{'1_done': 'Terminée', '1_canceled': 'Annulée', '03_approved': 'Approuvée', '02_changes_requested': 'Modifications demandées', '04_waiting_normal': 'En attente'}"/>
                 <t t-set="o" t-value="task"/>
                 <t t-call="web.external_layout">
                     <div class="page" style="color:#17343e;font-family:Arial,sans-serif;">
@@ -28,13 +29,14 @@
                         <table class="table table-sm table-borderless" style="margin-bottom:22px;background:#f5f8f7;border-left:4px solid #17b39d;">
                             <tbody>
                                 <tr><th>Référence CRM</th><td>CyberDesk #<span t-field="lead.id"/></td></tr>
-                                <tr><th>Client</th><td><span t-field="task.partner_id"/></td></tr>
+                                <tr><th>Client</th><td><span t-if="task.partner_id" t-field="task.partner_id"/><span t-else="" t-out="lead.partner_name or lead.contact_name or 'À préciser'"/></td></tr>
                                 <tr><th>Projet</th><td><span t-field="task.project_id"/></td></tr>
                                 <tr><th>Responsable(s)</th><td><span t-field="task.user_ids"/></td></tr>
-                                <tr><th>Échéance</th><td><span t-field="task.date_deadline"/></td></tr>
+                                <tr><th>Échéance</th><td><span t-field="task.date_deadline" t-options="{'widget': 'date'}"/></td></tr>
                                 <tr><th>Prestation</th><td><span t-field="lead.cyberdesk_service_type"/></td></tr>
                                 <tr><th>Priorité validée</th><td><span t-field="lead.cyberdesk_validated_priority"/></td></tr>
                                 <tr><th>Score Python</th><td><span t-field="lead.cyberdesk_score"/>/100</td></tr>
+                                <tr><th>Incident ou risque déclaré</th><td><span t-field="lead.cyberdesk_declared_risk"/></td></tr>
                             </tbody>
                         </table>
 
@@ -44,7 +46,7 @@
 
                         <h4 style="margin-top:24px;padding-bottom:7px;color:#092331;border-bottom:2px solid #17b39d;">Qualification assistée</h4>
                         <p><strong>Résumé à vérifier :</strong> <span t-field="lead.cyberdesk_summary"/></p>
-                        <p><strong>Risques signalés :</strong> <span t-field="lead.cyberdesk_risks"/></p>
+                        <p><strong>Risques signalés :</strong> <span t-if="lead.cyberdesk_risks" t-field="lead.cyberdesk_risks"/><span t-else="">Aucun risque explicite fourni par le client.</span></p>
                         <p><strong>Recommandations préliminaires :</strong> <span t-field="lead.cyberdesk_recommendations"/></p>
                         <p><strong>Informations à compléter :</strong> <span t-field="lead.cyberdesk_missing_info"/></p>
                         <p style="padding:10px 12px;color:#45626a;background:#eaf6f2;border-radius:5px;font-size:10px;"><strong>Gouvernance :</strong> Gemini assiste la qualification. Le score est calculé séparément par Python et la priorité reste validée par un responsable.</p>
@@ -53,10 +55,10 @@
                         <table class="table table-sm" style="border-color:#dbe7e5;">
                             <thead style="background:#092331;color:#ffffff;"><tr><th>Étape</th><th>Responsables</th><th>État</th></tr></thead>
                             <tbody>
-                                <tr t-foreach="task.child_ids" t-as="subtask">
+                                <tr t-foreach="task.child_ids.sorted(lambda t: (t.sequence, t.id))" t-as="subtask">
                                     <td><span t-field="subtask.name"/></td>
                                     <td><span t-field="subtask.user_ids"/></td>
-                                    <td><span t-field="subtask.stage_id"/></td>
+                                    <td><t t-if="subtask.state in state_labels" t-out="state_labels[subtask.state]"/><span t-else="" t-field="subtask.stage_id"/></td>
                                 </tr>
                             </tbody>
                         </table>

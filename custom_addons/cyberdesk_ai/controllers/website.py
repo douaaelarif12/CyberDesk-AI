@@ -16,6 +16,12 @@ SERVICE_OPTIONS = (
     ('compliance', 'Audit de conformité'),
     ('other', 'Autre besoin de cybersécurité'),
 )
+RISK_OPTIONS = (
+    ('unknown', 'Je ne sais pas'),
+    ('none', 'Non, aucun incident ni risque connu'),
+    ('suspected', 'Oui, une faiblesse ou un risque est soupçonné'),
+    ('incident', 'Oui, un incident de sécurité est en cours ou récent'),
+)
 URGENCY_OPTIONS = (
     ('low', 'Planifiée — sans urgence particulière'),
     ('medium', 'À organiser prochainement'),
@@ -29,7 +35,7 @@ def validate_intake(submitted, today=None):
     limits = {
         'company': 150, 'contact': 150, 'email': 254, 'need': 6000,
         'scope': 3000, 'constraints': 2000, 'service': 30,
-        'urgency': 20, 'deadline': 10, 'consent': 10,
+        'urgency': 20, 'risk': 20, 'deadline': 10, 'consent': 10,
     }
     values, errors = {}, {}
     for key, limit in limits.items():
@@ -56,6 +62,10 @@ def validate_intake(submitted, today=None):
         errors['service'] = 'Choisissez une prestation dans la liste.'
     if values['urgency'] not in dict(URGENCY_OPTIONS):
         errors['urgency'] = 'Choisissez un niveau d’urgence dans la liste.'
+    # Older forms did not send this optional answer: it then stays unknown.
+    values['risk'] = values['risk'] or 'unknown'
+    if values['risk'] not in dict(RISK_OPTIONS):
+        errors['risk'] = 'Choisissez une réponse dans la liste.'
     if values['deadline']:
         try:
             if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', values['deadline']):
@@ -78,10 +88,11 @@ class CyberdeskWebsite(http.Controller):
 
     def _render_form(self, values=None, errors=None, status=200):
         return request.render('cyberdesk_ai.website_audit_form', {
-            'cd_values': values or {'service': 'unknown', 'urgency': 'low'},
+            'cd_values': values or {'service': 'unknown', 'urgency': 'low', 'risk': 'unknown'},
             'cd_errors': errors or {},
             'cd_services': SERVICE_OPTIONS,
             'cd_urgencies': URGENCY_OPTIONS,
+            'cd_risks': RISK_OPTIONS,
             'cd_today': date.today().isoformat(),
         }, status=status)
 
@@ -89,6 +100,10 @@ class CyberdeskWebsite(http.Controller):
                 methods=['GET', 'POST'], csrf=True, sitemap=True)
     def audit_request(self, **submitted):
         if request.httprequest.method == 'GET':
+            # The home page service cards link here with ?prestation=<service key>.
+            service = submitted.get('prestation')
+            if service in dict(SERVICE_OPTIONS):
+                return self._render_form({'service': service, 'urgency': 'low', 'risk': 'unknown'})
             return self._render_form()
 
         # The field is hidden to people but remains visible to simple form bots.
@@ -141,6 +156,7 @@ class CyberdeskWebsite(http.Controller):
             }.get(values['service'], 0.0),
             'probability': 20.0,
             'cyberdesk_declared_urgency': values['urgency'],
+            'cyberdesk_declared_risk': values['risk'],
             'cyberdesk_deadline': values['deadline'] or False,
             'cyberdesk_scope': values['scope'],
             'cyberdesk_constraints': values['constraints'],
