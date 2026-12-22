@@ -31,6 +31,7 @@
                             <group>
                                 <field name="cyberdesk_service_type"/>
                                 <field name="cyberdesk_declared_urgency"/>
+                                <field name="cyberdesk_declared_risk"/>
                                 <field name="cyberdesk_deadline"/>
                             </group>
                             <group>

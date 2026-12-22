@@ -1,7 +1,7 @@
 {
     "name": "CyberDesk AI",
     "summary": "Demandes d'audit de cybersécurité, priorisation et missions",
-    "version": "20.0.1.3.0",
+    "version": "20.0.1.4.0",
     "category": "Services/Project",
     "author": "CyberDesk Consulting",
     "license": "LGPL-3",

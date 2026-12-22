@@ -94,7 +94,7 @@ Le score ne dépend pas de Gemini. Il est calculé par Python à partir de trois
 | Critère | Barème |
 |---|---:|
 | Urgence déclarée | 0, 15 ou 30 points |
-| Risques explicitement signalés | 0, 15, 25 ou 40 points |
+| Risques explicitement signalés (réponse du client dans le formulaire ou risques relevés par Gemini, le plus élevé des deux) | 0, 15, 25 ou 40 points |
 | Proximité de l’échéance | 0, 15, 25 ou 30 points |
 
 Le total est borné à 100 :
@@ -104,6 +104,12 @@ Le total est borné à 100 :
 - **Élevée** : 70 ou plus.
 
 Une information inconnue n’ajoute aucun point et déclenche un besoin de vérification. Un score faible ne signifie donc pas que le système audité est sûr.
+
+Le formulaire demande au client s’il a déjà constaté un incident ou un risque : « aucun » vaut 0 point, une faiblesse soupçonnée 25 points et un incident en cours ou récent 40 points.
+
+## Suivi dans le CRM
+
+La demande avance d’elle-même dans le pipeline CyberDesk, jamais en arrière : « Qualification » (40 %) après la validation de la priorité, puis « Demande acceptée » (90 %) à la création de la mission. Une demande refusée ou gagnée n’est pas déplacée. À la création de la mission, la société et la personne de contact indiquées dans le formulaire deviennent des fiches contact liées à la demande et à la mission ; elles ne sont jamais créées directement depuis le site public.
 
 ## Missions et sous-tâches
 

@@ -130,3 +130,24 @@ class TestCyberdeskWebsite(HttpCase):
         self.assertEqual(len(values['company']), 150)
         _, invalid_date_errors = validate_intake(self._payload(deadline='2026-13-40'), today=fixed_today)
         self.assertIn('deadline', invalid_date_errors)
+
+    def test_declared_risk_answer_is_validated_and_scored(self):
+        refused = self._post_form(risk='hacker')
+        self.assertEqual(refused.status_code, 422)
+        self.assertTrue(html.fromstring(refused.content).xpath('//*[@id="cd_risk_error"]'))
+        accepted = self._post_form(risk='incident', company='Entreprise fictive Risque', deadline='')
+        self.assertEqual(accepted.status_code, 303)
+        self.env.invalidate_all()
+        lead = self.env['crm.lead'].sudo().search([('partner_name', '=', 'Entreprise fictive Risque')])
+        self.assertEqual(len(lead), 1)
+        self.assertEqual(lead.cyberdesk_declared_risk, 'incident')
+        self.assertFalse(lead.partner_id)
+        # medium urgency 15 + declared incident 40, no deadline.
+        self.assertEqual((lead.cyberdesk_score, lead.cyberdesk_proposed_priority), (55, 'medium'))
+
+    def test_form_offers_the_risk_question(self):
+        page = html.fromstring(self.url_open('/demander-un-audit').content)
+        self.assertEqual(
+            page.xpath('//select[@name="risk"]/option/@value'),
+            ['unknown', 'none', 'suspected', 'incident'],
+        )

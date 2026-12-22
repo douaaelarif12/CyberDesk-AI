@@ -5,9 +5,12 @@ import pytz
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import clean_context
 from odoo.tools.mail import html2plaintext, is_html_empty
 
-from ..services.gemini_service import DEFAULT_MODEL, GeminiError, analyze_request, calculate_priority
+from ..services.gemini_service import (
+    DECLARED_RISKS, DEFAULT_MODEL, GeminiError, analyze_request, calculate_priority, effective_risk_level,
+)
 
 
 SERVICE_SELECTION = [
@@ -32,6 +35,10 @@ STAGE_PROBABILITIES = {
     "Demande refusée": 0.0,
 }
 PRIORITY_SELECTION = [("normal", "Normale"), ("medium", "Moyenne"), ("high", "Élevée")]
+DECLARED_RISK_SELECTION = [(key, label) for key, (label, _level) in DECLARED_RISKS.items()]
+# Pipeline milestones reached by the protected actions (forward moves only).
+STAGE_AFTER_VALIDATION = "Qualification"
+STAGE_AFTER_MISSION = "Demande acceptée"
 CYBERDESK_MISSION_SUBTASK_NAMES = (
     "Cadrage et validation du périmètre",
     "Vérification de l’authentification et des contrôles d’accès",
@@ -62,11 +69,17 @@ def cyberdesk_subtask_description(name, mission):
         "<p><strong>Mission :</strong> %s<br/><strong>Client :</strong> %s</p>"
         "<p><strong>Travail à réaliser</strong></p><p>%s</p>"
     ) % (escape(name or "Sous-tâche"), escape(mission.name),
-         escape(mission.partner_id.display_name or "À préciser avec le responsable"), escape(instructions))
+         escape(cyberdesk_client_name(mission) or "À préciser avec le responsable"), escape(instructions))
+
+
+def cyberdesk_client_name(mission):
+    """Client shown on a mission: linked contact first, else the company named in the request."""
+    lead = mission.cyberdesk_lead_id or mission.parent_id.cyberdesk_lead_id
+    return mission.partner_id.display_name or (lead and (lead.partner_name or lead.contact_name)) or ""
 
 
 SOURCE_FIELDS = {
-    "description", "cyberdesk_service_type", "cyberdesk_declared_urgency",
+    "description", "cyberdesk_service_type", "cyberdesk_declared_urgency", "cyberdesk_declared_risk",
     "cyberdesk_deadline", "cyberdesk_scope", "cyberdesk_constraints",
 }
 VALIDATION_INPUT_FIELDS = SOURCE_FIELDS | {"cyberdesk_risk_level", "cyberdesk_validated_priority"}
@@ -89,6 +102,10 @@ class CrmLead(models.Model):
         string="Urgence déclarée", tracking=True,
     )
     cyberdesk_deadline = fields.Date("Échéance souhaitée", tracking=True)
+    cyberdesk_declared_risk = fields.Selection(
+        DECLARED_RISK_SELECTION, string="Incident ou risque déclaré", default="unknown", required=True,
+        tracking=True, help="Réponse du client : incident en cours, faiblesse soupçonnée ou rien de connu.",
+    )
     cyberdesk_scope = fields.Text("Périmètre concerné")
     cyberdesk_constraints = fields.Text("Contraintes exprimées")
     cyberdesk_ai_state = fields.Selection(
@@ -131,13 +148,16 @@ class CrmLead(models.Model):
         # global stage; expanding empty global columns is CyberDesk-specific.
         return self.env["crm.stage"].search(stage_domain, order=stages._order)
 
-    @api.depends("is_cyberdesk", "cyberdesk_declared_urgency", "cyberdesk_risk_level", "cyberdesk_deadline")
+    @api.depends(
+        "is_cyberdesk", "cyberdesk_declared_urgency", "cyberdesk_risk_level",
+        "cyberdesk_declared_risk", "cyberdesk_deadline",
+    )
     def _compute_cyberdesk_score(self):
         for lead in self:
             if lead.is_cyberdesk:
                 score, priority, details = calculate_priority(
                     lead.cyberdesk_declared_urgency,
-                    lead.cyberdesk_risk_level,
+                    effective_risk_level(lead.cyberdesk_risk_level, lead.cyberdesk_declared_risk),
                     lead.cyberdesk_deadline,
                     today=fields.Date.context_today(lead),
                 )
@@ -151,13 +171,13 @@ class CrmLead(models.Model):
 
     @api.depends(
         "is_cyberdesk", "cyberdesk_ai_state", "cyberdesk_risk_level", "cyberdesk_missing_info",
-        "cyberdesk_service_type", "cyberdesk_declared_urgency",
+        "cyberdesk_service_type", "cyberdesk_declared_urgency", "cyberdesk_declared_risk",
     )
     def _compute_cyberdesk_needs_review(self):
         for lead in self:
             lead.cyberdesk_needs_review = bool(lead.is_cyberdesk and (
                 lead.cyberdesk_ai_state != "done"
-                or lead.cyberdesk_risk_level == "unknown"
+                or effective_risk_level(lead.cyberdesk_risk_level, lead.cyberdesk_declared_risk) == "unknown"
                 or lead.cyberdesk_service_type == "unknown"
                 or not lead.cyberdesk_declared_urgency
                 or lead.cyberdesk_missing_info
@@ -239,6 +259,57 @@ class CrmLead(models.Model):
         if not self.env.user.has_group("cyberdesk_ai.group_cyberdesk_manager"):
             raise AccessError(_("Cette action est réservée au responsable CyberDesk."))
 
+    def _cyberdesk_advance_stage(self, stage_name):
+        """Move the request forward to a named pipeline stage of its team.
+
+        Never moves backwards, never leaves a won or refused request and does
+        nothing when the pipeline has no stage with that name.
+        """
+        self.ensure_one()
+        current = self.stage_id
+        if not self.active or current.is_won or current.name == "Demande refusée":
+            return
+        domain = [("name", "=", stage_name)]
+        if self.team_id:
+            domain += ["|", ("team_ids", "=", False), ("team_ids", "in", self.team_id.ids)]
+        target = self.env["crm.stage"].search(domain, order="sequence, id", limit=1)
+        if target and target != current and (not current or target.sequence > current.sequence):
+            self.write({"stage_id": target.id})
+
+    def _cyberdesk_ensure_customer(self):
+        """Link the client named in the request: company, then its contact person.
+
+        Runs from the manager's mission action, not from the public form, so
+        that unreviewed submissions never create contacts.
+        """
+        self.ensure_one()
+        if self.partner_id or not (self.partner_name or self.contact_name):
+            return self.partner_id
+        # The CRM form passes defaults such as default_type="opportunity" in the
+        # context; they must not leak into the new contacts (res.partner.type).
+        Partner = self.env["res.partner"].with_context(clean_context(self.env.context))
+        company = Partner
+        if self.partner_name:
+            company = Partner.search([
+                ("parent_id", "=", False), ("name", "=", self.partner_name),
+                ("company_id", "in", [False, self.company_id.id]),
+            ], limit=1) or Partner.create({
+                "name": self.partner_name, "company_id": self.company_id.id or False,
+            })
+        partner = company
+        if self.contact_name:
+            partner = Partner.search([
+                ("parent_id", "=", company.id), ("name", "=", self.contact_name),
+            ], limit=1) if company else Partner
+            partner = partner or Partner.create({
+                "name": self.contact_name, "parent_id": company.id or False,
+                "email": self.email_from or False, "phone": self.phone or False,
+                "company_id": self.company_id.id or False, "type": "contact",
+            })
+        # partner_id is not a protected field; the request keeps its own copy of names.
+        self.write({"partner_id": partner.id})
+        return partner
+
     @staticmethod
     def _cyberdesk_notification(title, message, kind="success"):
         return {
@@ -279,6 +350,7 @@ class CrmLead(models.Model):
                 "constraints": self.cyberdesk_constraints,
                 "service_type": self.cyberdesk_service_type,
                 "urgency": self.cyberdesk_declared_urgency,
+                "declared_risk": self.cyberdesk_declared_risk,
                 "deadline": fields.Date.to_string(self.cyberdesk_deadline) if self.cyberdesk_deadline else None,
                 "today": fields.Date.to_string(fields.Date.context_today(self)),
             }, timeout=timeout)
@@ -340,6 +412,7 @@ class CrmLead(models.Model):
             subtype_xmlid="mail.mt_note",
             partner_ids=[], notify_skip_followers=True,
         )
+        self._cyberdesk_advance_stage(STAGE_AFTER_VALIDATION)
         return self._cyberdesk_notification(_("Priorité validée"), _("La demande peut maintenant être transformée en mission."))
 
     def _cyberdesk_mission_description(self):
@@ -442,7 +515,12 @@ class CrmLead(models.Model):
             # A direct repeat of the protected action can complete a partially
             # prepared mission without duplicating either parent or children.
             if lead.cyberdesk_priority_validated:
-                lead._cyberdesk_ensure_mission_subtasks(lead.cyberdesk_project_task_id)
+                mission = lead.cyberdesk_project_task_id
+                partner = lead._cyberdesk_ensure_customer()
+                if partner and not mission.partner_id:
+                    mission.partner_id = partner
+                lead._cyberdesk_ensure_mission_subtasks(mission)
+                lead._cyberdesk_advance_stage(STAGE_AFTER_MISSION)
             return lead.action_cyberdesk_open_mission()
         if not lead.cyberdesk_priority_validated:
             raise UserError(_("Le responsable doit valider la priorité avant de créer la mission."))
@@ -453,10 +531,11 @@ class CrmLead(models.Model):
         project.check_access("read")
         if project.company_id and lead.company_id and project.company_id != lead.company_id:
             raise UserError(_("Le projet de destination doit appartenir à la même société que la demande."))
+        partner = lead._cyberdesk_ensure_customer()
         values = {
             "name": lead.name,
             "project_id": project.id,
-            "partner_id": lead.partner_id.id,
+            "partner_id": partner.id,
             "description": lead._cyberdesk_mission_description(),
             "priority": {"normal": "0", "medium": "1", "high": "2"}[lead.cyberdesk_validated_priority],
             "cyberdesk_lead_id": lead.id,
@@ -475,6 +554,7 @@ class CrmLead(models.Model):
         task = self.env["project.task"].with_context(cyberdesk_mission_write=_MISSION_WRITE_TOKEN).create(values)
         lead.with_context(cyberdesk_mission_write=_MISSION_WRITE_TOKEN).write({"cyberdesk_project_task_id": task.id})
         lead._cyberdesk_ensure_mission_subtasks(task)
+        lead._cyberdesk_advance_stage(STAGE_AFTER_MISSION)
         return lead.action_cyberdesk_open_mission()
 
     def action_cyberdesk_open_mission(self):
